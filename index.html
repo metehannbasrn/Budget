@@ -88,7 +88,7 @@ const glyph=n=>`<svg class="gl" viewBox="0 0 24 24" aria-hidden="true">${IC[IM[n
 const icon=c=>`<span class="ic" style="background:${c.col}">${glyph(c.n)}</span>`;
 let P='All',tab=0,M=new Date(),open={},D,edit,per='Month',selG=null,anim=true,selD=null;
 const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
-const wk0=d=>addD(d,-d.getDay());
+const weekIndex=d=>(d.getDay()+6)%7; const wk0=d=>addD(d,-weekIndex(d));
 const mk=d=>iso(d).slice(0,7);
 const range=()=>{const a=new Date(M.getFullYear(),M.getMonth(),M.getDate(),12);
 if(per==='Day')return[iso(a),iso(a)];
@@ -146,7 +146,7 @@ ${[0,.5,1].map(f=>`<line x1="34" x2="296" y1="${Y(mx*f)}" y2="${Y(mx*f)}" stroke
 ${si>=0?`<line x1="${X(si)}" x2="${X(si)}" y1="8" y2="165" stroke="#b45cf0" stroke-dasharray="2 3"/><circle cx="${X(si)}" cy="${Y(cum[si])}" r="4.5" fill="#fff" stroke="#8a16dc" stroke-width="2.5"/>`:''}
 ${day.map((o,i)=>`<rect x="${X(i)-W*.32}" y="${165-o.x/dm*42}" width="${W*.64}" height="${o.x/dm*42}" rx="1.5" fill="${o.d===selD?'#b45cf0':'#ffac33'}"/>${i%(n>10?5:1)===0?`<text x="${X(i)}" y="175" font-size="9" text-anchor="middle" fill="#9aa0a8">${+o.d.slice(8)}</text>`:''}<rect data-day="${o.d}" x="${X(i)-W/2}" y="0" width="${W}" height="176" fill="transparent" style="cursor:pointer"/>`).join('')}</svg>
 <div class="mu">Purple: running total. Dashed: last ${word}. Orange: daily spending.</div></div>`;
-h+=`<div class="c"><div class="cal">${[...'SMTWTFS'].map(d=>`<span class="mu">${d}</span>`).join('')}${'<span></span>'.repeat(s0.getDay())}${day.map(o=>{const net=Math.round(o.y-o.x);return`<button class="d${o.d===selD?' cur':''}${o.x===dm&&o.x>0?' peak':''}${o.d===td?' today':''}" data-day="${o.d}" style="background:${o.x?`rgba(138,22,220,${(.12+.45*Math.sqrt(o.x/dm)).toFixed(2)})`:'transparent'}"><span>${+o.d.slice(8)}</span>${o.l.length?`<b style="color:${net<0?'#ff6f7d':'var(--in)'}">${net>0?'+':''}${net}</b>`:''}</button>`}).join('')}</div><div class="mu" style="margin-top:8px">Number: daily net. Darker: more spending. Orange ring: biggest day.</div></div>`;
+h+=`<div class="c"><div class="cal">${[...'MTWTFSS'].map(d=>`<span class="mu">${d}</span>`).join('')}${'<span></span>'.repeat(weekIndex(s0))}${day.map(o=>{const net=Math.round(o.y-o.x);return`<button class="d${o.d===selD?' cur':''}${o.x===dm&&o.x>0?' peak':''}${o.d===td?' today':''}" data-day="${o.d}" style="background:${o.x?`rgba(138,22,220,${(.12+.45*Math.sqrt(o.x/dm)).toFixed(2)})`:'transparent'}"><span>${+o.d.slice(8)}</span>${o.l.length?`<b style="color:${net<0?'#ff6f7d':'var(--in)'}">${net>0?'+':''}${net}</b>`:''}</button>`}).join('')}</div><div class="mu" style="margin-top:8px">Number: daily net. Darker: more spending. Orange ring: biggest day.</div></div>`;
 if(sel)h+=`<div class="c"><div class="dh"><b>${short(selD)}</b><i></i><span class="mu">${sel.y-sel.x>0?'+':''}${money(Math.round((sel.y-sel.x)*100)/100)}</span></div>${sel.l.map(row).join('')||'<div class="mu">No transactions on this day.</div>'}</div>`}}
 if(tab===1){
 const gs=group(a),R=82,C=2*Math.PI*R,gap=gs.length>1?3:0;let at=0;
