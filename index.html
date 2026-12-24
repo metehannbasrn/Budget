@@ -74,7 +74,7 @@ Housing:['#ffac33','🏠 Housing,🔑 Rent,🧾 Bills,⚡ Electricity,💧 Water
 Entertainment:['#f991cc','▶️ Subscription,🎬 Cinema,🎤 Concert,🎳 Bowling,🔌 Electronics,🎉 Entertainment,🏋️ Gym,🎨 Hobby,🍺 Nightclub,⚽ Sports,🥥 Vacation'],
 Lifestyle:['#ff6f7d','🦷 Dentist,🧸 Children,👕 Clothes,🎁 Gift,🛍️ Shopping'],
 Miscellaneous:['#8d9096','📦 Miscellaneous,📦 Amazon prime,📱 App buddy,🏦 Bank cost,🚨 Citation,🏢 Company,🤖 CompanyAgent,💳 CreditCard Fee,🗣️ Elevenlabs,🔎 Google,☁️ Google one,🎞️ Hedra,🐑 Kurban,🫶 Life insurance,🏆 Wininghunter,❓ Unknown,💇 Haircut,🛣️ Toll,📦 Hair Cut,📦 Gift ,📞 Phone Bill,🧽 Car wash,🚛 TruckDiesel,💼 Tax,🚕 Ride,💗 Healthcare,🔁 Para transferi,📱 Truck tablet,🛻 Truck Bed,🔧 Trailer Supplies,📦 Trailer ']};
-const KEY='mybudget1';
+const KEY='mybudget-separate-v2';
 let S={profiles:['Home','Trucking'],tx:[],cats:[],lim:{}},ok=true;
 try{const s=localStorage.getItem(KEY);if(s)S=JSON.parse(s)}catch(e){ok=false}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){ok=false}};
@@ -207,24 +207,30 @@ else if('del' in d){if(b.textContent==='Delete'){b.textContent=D.rep?'Tap again:
 const hash=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('mybudget:'+s)))].map(x=>x.toString(16).padStart(2,'0')).join('');
 function settings(msg=''){show(`<div class="r"><button data-x>✕</button><b class="g" style="text-align:center">Settings</b></div>${msg?`<p><b>${esc(msg)}</b></p>`:''}
 <button class="save" data-export>Export backup</button>
-<h3>Import</h3><p class="mu">A backup file (.json) or a Buddy export (.csv).</p><label class="f">CSV goes into <select id="ip">${S.profiles.map(p=>`<option>${esc(p)}</option>`).join('')}</select></label><label class="f">Choose file <input id="file" type="file" accept=".json,.csv"></label>
+<h3>Import</h3><p class="mu">Choose a profile for each Buddy CSV. JSON backups keep their original profiles.</p><label class="f">CSV goes into <select id="ip"><option value="" disabled ${P==='All'?'selected':''}>Select profile</option>${S.profiles.map(p=>`<option ${p===P?'selected':''}>${esc(p)}</option>`).join('')}</select></label><label class="f">Choose file <input id="file" type="file" accept=".json,.csv"></label>
 <h3>Passcode</h3><label class="f">${S.pass?'New passcode':'Passcode'} <input id="pc" type="password" inputmode="numeric" maxlength="8" placeholder="4 to 8 digits"></label><button class="save" data-setpass>${S.pass?'Change':'Turn on'} passcode</button>${S.pass?'<button class="save" data-nopass>Turn off passcode</button>':''}
 <h3>Reset</h3><button class="save" style="background:#c93b40" data-reset>Erase all data</button>`)}
 function csv(text){const rows=[];let r=[],c='',q=false;text=text.replace(/^\uFEFF/,'');
 for(let i=0;i<text.length;i++){const x=text[i];if(q){if(x==='"'){if(text[i+1]==='"'){c+='"';i++}else q=false}else c+=x}else if(x==='"')q=true;else if(x===';'){r.push(c);c=''}else if(x==='\n'){r.push(c);rows.push(r);r=[];c=''}else if(x!=='\r')c+=x}
 if(c||r.length){r.push(c);rows.push(r)}return rows}
 function importText(text,name,prof){
-let add=[];
-if(/\.csv$/i.test(name)){const rows=csv(text);if(!/^Date;Head category;Category;Note;Amount/.test(rows[0]?.join(';')||''))throw 0;
-const sig=t=>[t.p,t.date,t.type,t.cat,t.amt,t.note].join('|'),have={};S.tx.forEach(t=>have[sig(t)]=(have[sig(t)]||0)+1);
-rows.slice(1).forEach(([date,g,c,note,amt],i)=>{const v=+amt;if(!date||!v)return;const t={id:'c'+Date.now().toString(36)+'-'+i,date,type:v>0?'Income':'Expense',cat:c,amt:Math.abs(v),note:note||'',p:prof,acct:'Spending',to:'Savings'};
-if(v<0)t.g=GR[g]&&g!=='Income'?g:'Miscellaneous';if(have[sig(t)]>0)have[sig(t)]--;else add.push(t)})}
+let add=[],skipped=0,other=0;
+if(/\.csv$/i.test(name)){if(!S.profiles.includes(prof))throw Error();const rows=csv(text);if(!/^Date;Head category;Category;Note;Amount/.test(rows[0]?.join(';')||''))throw 0;
+const keyOf=t=>JSON.stringify([t.date,t.type,t.cat,t.amt,t.note||'']),sig=t=>JSON.stringify([t.p,keyOf(t)]),have={},outside=new Set(S.tx.filter(t=>t.p!==prof).map(keyOf));S.tx.forEach(t=>have[sig(t)]=(have[sig(t)]||0)+1);
+rows.slice(1).forEach(([date,g,c,note,amt],i)=>{const v=+amt;if(!date||!Number.isFinite(v)||!v){if(date||amt||g||c||note)skipped++;return}const t={id:'c'+Date.now().toString(36)+'-'+i,date,type:v>0?'Income':'Expense',cat:c,amt:Math.abs(v),note:note||'',p:prof,acct:'Spending',to:'Savings'};
+if(v<0)t.g=GR[g]&&g!=='Income'?g:'Miscellaneous';if(have[sig(t)]>0){have[sig(t)]--;skipped++}else {if(outside.has(keyOf(t)))other++;add.push(t)}})}
 else{const o=JSON.parse(text);if(o.app!=='mybudget'||!Array.isArray(o.tx))throw 0;
 const ids=new Set(S.tx.map(t=>t.id));add=o.tx.filter(t=>!ids.has(t.id));
 (o.profiles||[]).forEach(p=>S.profiles.includes(String(p))||S.profiles.push(String(p)));
 (o.cats||[]).forEach(c=>GR[c.g]&&!cats().some(x=>x.n===c.n)&&S.cats.push({e:String(c.e),n:String(c.n),g:c.g}));
 for(const k in o.lim||{})S.lim[k]=+o.lim[k]||0}
-add=add.filter(t=>/^[\w-]+$/.test(t.id)&&/^\d{4}-\d\d-\d\d$/.test(t.date)&&t.amt>0&&['Income','Expense','Transfer'].includes(t.type)).map(t=>({...t,amt:+t.amt,cat:String(t.cat),note:String(t.note||''),p:String(t.p),g:GR[t.g]?t.g:undefined}));
+const count=add.length;add=add.filter(t=>/^[\w-]+$/.test(t.id)&&/^\d{4}-\d\d-\d\d$/.test(t.date)&&t.amt>0&&['Income','Expense','Transfer'].includes(t.type)).map(t=>({...t,amt:+t.amt,cat:String(t.cat),note:String(t.note||''),p:String(t.p),g:GR[t.g]?t.g:undefined}));
+if(/\.csv$/i.test(name)){
+skipped+=count-add.length;
+const summary=prof+' • '+name+'\n'+add.length+' new transactions, '+skipped+' duplicate or invalid rows skipped.';
+if(!add.length){settings(summary);return null}
+if(!confirm(summary+(other?'\n'+other+' possible matches in other profiles. Those entries will stay there.':'')+'\nImport into '+prof+'?'))return null;
+}
 add.forEach(t=>S.profiles.includes(t.p)||S.profiles.push(t.p));
 S.tx=S.tx.concat(add);save();return add.length}
 async function backup(){const{pass,...data}=S,name='budget-backup-'+iso(new Date())+'.json',file=new File([JSON.stringify({app:'mybudget',...data})],name,{type:'application/json'});
@@ -234,8 +240,14 @@ function lock(){if(!S.pass)return;close();const l=$('lock');l.style.display='gri
 l.innerHTML='<h2>Enter passcode</h2><input id="un" type="password" inputmode="numeric" maxlength="8" aria-label="Passcode" style="font-size:30px;text-align:center;border-bottom:2px solid var(--pu)"><button class="save" data-unlock>Unlock</button><p id="err" class="mu"></p><button class="mu" data-forgot>Forgot passcode?</button>'}
 const wipe=()=>{S={profiles:['Home','Trucking'],tx:[],cats:[],lim:{},imported:1};save();P='All';selD=null};
 const twice=(b,msg)=>{if(b.dataset.sure)return true;b.dataset.sure=1;b.textContent=msg;return false};
-document.addEventListener('change',async e=>{if(e.target.id!=='file'||!e.target.files[0])return;const f=e.target.files[0],prof=$('ip').value;
-try{const n=importText(await f.text(),f.name,prof);render();settings(n+' transactions imported.')}catch(x){settings('That file could not be read.')}});
+document.addEventListener('change',async e=>{if(e.target.id!=='file'||!e.target.files[0])return;const input=e.target,f=input.files[0],prof=$('ip').value,isCSV=/[.]csv$/i.test(f.name);
+input.value='';
+if(isCSV&&!prof){alert('Choose a destination profile before selecting a CSV.');$('ip').focus();return}
+try{const text=await f.text();if(!input.isConnected||$('ip').value!==prof)return;
+const n=importText(text,f.name,prof);if(n===null)return;
+if(isCSV){P=prof;selD=null;selG=null;open={}}
+render();settings((isCSV?prof+' • ':'')+n+' transactions imported.'+(!ok?' Storage unavailable. Export a backup now.':''))}
+catch(x){settings('Could not read file. Choose a Buddy CSV or a MyBudget JSON backup.')}});
 document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
 if('set' in d)settings();
 else if('export' in d)backup();
